@@ -90,14 +90,16 @@ function Replay({ record, coin, amount, currency }) {
 
       <Panel>
         <div>
-          <p className="figure mb-2 text-6xl">{Math.round((100 * inside) / days.length)}%</p>
+          <p className="figure mb-2 text-5xl xl:text-6xl">{Math.round((100 * inside) / days.length)}%</p>
           <p>
             of the days ended inside the range ({inside} of {days.length}). The model had never seen these
             days.
           </p>
         </div>
         <div>
-          <p className="figure mb-2 text-6xl">{Math.round(100 * (1 - scores.har / scores.naive))}%</p>
+          <p className="figure mb-2 text-5xl xl:text-6xl">
+            {Math.round(100 * (1 - scores.har / scores.naive))}%
+          </p>
           <p>
             smaller error than guessing "same as the day before" (RMSE {scores.har} against {scores.naive}).
           </p>

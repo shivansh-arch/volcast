@@ -60,7 +60,7 @@ export function Amount({ value, onChange, currency }) {
       inputMode="numeric"
       aria-label="Your money"
       value={money(value, currency, 0)}
-      onChange={(event) => onChange(Number(event.target.value.replace(/\D/g, "").slice(0, 9)))}
+      onChange={(event) => onChange(Number(event.target.value.replace(/\D/g, "").slice(0, 8)))}
       className="field-sizing-content font-bold tabular-nums shadow-[0_2px]"
     />
   );
@@ -80,10 +80,11 @@ export function Facts({ facts }) {
   );
 }
 
-// The black band at the bottom, with up to three columns.
+// The black band at the bottom, with up to three columns. A column is never narrower than
+// the big number in it (min-content), so numbers can't run into each other.
 export function Panel({ children }) {
   return (
-    <section className="grid gap-x-10 gap-y-7 bg-ink px-5 py-6 text-white lg:grid-cols-3 lg:px-10 lg:py-7">
+    <section className="grid gap-x-10 gap-y-7 bg-ink px-5 py-6 text-white lg:grid-cols-[repeat(3,minmax(min-content,1fr))] lg:px-10 lg:py-7">
       {children}
     </section>
   );

@@ -33,6 +33,7 @@ export default function Forecast({ coin, forecasts, amount, setAmount, currency 
   if (forecast < 0.85 * usual) mood = "Calmer than usual";
   if (forecast > 1.15 * usual) mood = "Wilder than usual";
 
+  const move = money(roughly((amount * forecast) / 100), currency, 0);
   const loss = roughly((amount * risk) / 100);
   const fits = roughly(loss / (forecast / 100)); // the amount for which a usual move is exactly `loss`
 
@@ -40,7 +41,7 @@ export default function Forecast({ coin, forecasts, amount, setAmount, currency 
     <Panel>
       <div>
         <h2>Forecast for the next 24 hours</h2>
-        <p className="figure my-2 text-6xl">±{percent(forecast)}</p>
+        <p className="figure my-2 text-5xl xl:text-6xl">±{percent(forecast)}</p>
         <p>
           {mood}. An average day of the last 30 was ±{percent(usual)}.
         </p>
@@ -49,7 +50,7 @@ export default function Forecast({ coin, forecasts, amount, setAmount, currency 
         <p>
           If you hold <Amount value={amount} onChange={setAmount} currency={currency} />
         </p>
-        <p className="figure my-2 text-6xl">±{money(roughly((amount * forecast) / 100), currency, 0)}</p>
+        <p className={`figure my-2 ${move.length > 7 ? "text-4xl" : "text-5xl xl:text-6xl"}`}>±{move}</p>
         <p>is a usual move. Up or down? That part is a coin toss.</p>
       </div>
       <div>

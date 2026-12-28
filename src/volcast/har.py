@@ -14,8 +14,8 @@ def har_features(rv: pd.Series) -> pd.DataFrame:
     return df.dropna()
 
 
-if __name__ == "__main__":
-    prices = pd.read_parquet("data/processed/BTCUSDT.parquet")
+def evaluate(symbol: str) -> None:
+    prices = pd.read_parquet(f"data/processed/{symbol}.parquet")
     rv = realized_vol(prices)
     df = har_features(rv)
 
@@ -34,3 +34,9 @@ if __name__ == "__main__":
     print("Naive MAE:", mae(test["rv"], test["daily"]))
     print("HAR   MAE:", mae(test["rv"], pred))
     print("Weights:", dict(zip(features, model.coef_)))
+
+
+if __name__ == "__main__":
+    for symbol in ["BTCUSDT", "ETHUSDT"]:
+        print("==", symbol)
+        evaluate(symbol)

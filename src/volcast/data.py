@@ -55,5 +55,5 @@ def load(symbol: str = "BTCUSDT") -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    df = load("BTCUSDT")
-    print(df[["open", "high", "low", "close", "volume"]].head())
+    for symbol in ["BTCUSDT", "ETHUSDT"]:
+        load(symbol)

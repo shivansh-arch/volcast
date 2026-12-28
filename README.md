@@ -48,7 +48,7 @@ The score is RMSE, in percentage points: the typical miss, with big misses count
 
 HAR's error is 12% lower than the naive forecast's on both coins. It is also 7 to 8% lower than the 7-day average's, but that lead is shakier, as the next section shows.
 
-This test makes one forecast a day, at midnight UTC, but the app makes a new one every minute. So [`any_hour.py`](src/volcast/any_hour.py) repeats the test for days that start at each of the 24 hours. HAR's error is 10 to 12% lower than the naive forecast's every time.
+This test trains a new model for every day and forecasts at midnight UTC. The app has one model, trained once, and makes a new forecast every minute. So [`any_hour.py`](src/volcast/any_hour.py) repeats the test the app's way: it trains once, on the first 200 days, and tries days that start at each of the 24 hours. HAR's error is 10 to 12% lower than the naive forecast's every time.
 
 ## Where it falls short
 
@@ -68,7 +68,7 @@ The data is Binance's [public one-minute prices](https://github.com/binance/bina
 | [`baseline.py`](src/volcast/baseline.py) | The naive forecast, and the error measures (RMSE and MAE) |
 | [`har.py`](src/volcast/har.py) | HAR's three inputs, and a quick first test on the last 20% of days |
 | [`walk_forward.py`](src/volcast/walk_forward.py) | The walk-forward test: the 135 days above, one at a time |
-| [`any_hour.py`](src/volcast/any_hour.py) | The same test for days that start at any other hour |
+| [`any_hour.py`](src/volcast/any_hour.py) | The test again, the way the app uses the model: trained once, at any hour of the day |
 | [`train.py`](src/volcast/train.py) | Trains the model on the whole year and saves it: four numbers per coin |
 | [`live.py`](src/volcast/live.py) | Gets the last 31 days of prices from Binance and forecasts the next 24 hours |
 | [`app.py`](src/volcast/app.py) | The app's server: gives the page its forecasts |

@@ -1,7 +1,11 @@
-"""Check that the model also works for days that don't start at midnight.
+"""Check that the model also works the way the app uses it.
 
-The 135-day test makes one forecast a day, at midnight UTC. The app makes one every
-minute. So this runs the test 24 times: with days that start at 0:00, 1:00, 2:00, ...
+The 135-day test trains a new model for every day, and makes its forecasts at midnight
+UTC. The app has one model, trained once, and makes a forecast every minute. So this
+trains once too, and runs the test 24 times: with days that start at 0:00, 1:00, 2:00, ...
+
+At 0:00 the error is a little higher than in walk_forward.py (Bitcoin: 0.614, not 0.609),
+because this model never learns from the newer days.
 
 Run from the repo root:  uv run python -m volcast.any_hour
 """

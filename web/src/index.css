@@ -1,49 +1,24 @@
 @import "tailwindcss";
-@import "@fontsource-variable/anek-latin/wdth.css";
+@import "@fontsource-variable/anek-latin";
 
-/* Our own Tailwind names: font-sans, bg-ink, bg-coin, text-coin, animate-tick */
-@theme inline {
+/* The calendar opens wherever you click on the date, not only on its small icon. */
+input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* Our own Tailwind names: font-sans, text-ink, text-quiet, animate-open */
+@theme {
   --font-sans: "Anek Latin Variable", system-ui, sans-serif;
   --color-ink: #111;
-  --color-coin: var(--coin); /* the colour of the chosen coin, set in App.jsx */
-  --animate-tick: tick 0.7s ease-out;
+  --color-quiet: #666;
+  --animate-open: open 0.7s ease-out;
 
-  /* a price that just changed fades in */
-  @keyframes tick {
-    from { opacity: 0.4; }
+  /* the forecast opens from left to right */
+  @keyframes open {
+    from { clip-path: inset(0 100% 0 0); }
   }
-}
-
-/* figure: big wide numbers. Every digit is equally wide, so live prices don't wobble. */
-@utility figure {
-  font-weight: 800;
-  font-stretch: 125%;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-/* slider: a thick line with a round handle */
-@utility slider {
-  appearance: none;
-  height: 28px;
-  cursor: pointer;
-  background: linear-gradient(currentColor 0 0) center / 100% 4px no-repeat;
-
-  &::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; border-radius: 50%; background: var(--coin); }
-  &::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--coin); }
-}
-
-/* scrubber: an invisible slider on top of a chart. Only its handle shows, a vertical line. */
-@utility scrubber {
-  --handle: radial-gradient(circle, #111 9px, #0000 9.5px), linear-gradient(#111 0 0) center / 3px 100% no-repeat;
-  appearance: none;
-  height: 100%;
-  cursor: ew-resize;
-
-  &::-webkit-slider-runnable-track { height: 100%; }
-  &::-moz-range-track { height: 100%; }
-  &::-webkit-slider-thumb { appearance: none; width: 28px; height: 100%; background: var(--handle); }
-  &::-moz-range-thumb { width: 28px; height: 100%; border: 0; border-radius: 0; background: var(--handle); }
 }

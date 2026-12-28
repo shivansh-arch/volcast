@@ -1,98 +1,129 @@
 import { useState } from "react";
 
-import { getForecasts, getRates, getRupeesPerDollar } from "./api";
+import { getForecast, getLine, getLiveRates, getPastRates, getRupees } from "./api";
+import Chart from "./Chart";
 import CoinList from "./CoinList";
 import { COINS } from "./coins";
-import { money, roughly } from "./format";
+import Column from "./Column";
+import CurrencySwitch from "./CurrencySwitch";
+import { addDays, DAY, midnight, toDate } from "./dates";
+import DatePicker from "./DatePicker";
+import { money, signed } from "./format";
 import { useData, useSaved } from "./hooks";
-import Market from "./Market";
-import { Switch } from "./parts";
-import TrackRecord from "./TrackRecord";
+import NextDay from "./NextDay";
 
-// The whole screen. It remembers what the user chose, loads the live numbers,
-// and hands both to the parts below.
+// The whole page. The user picks a date and a coin, and everything else follows from those two.
 export default function App() {
-  const [page, setPage] = useState("market");
+  const [picked, setPicked] = useState(null); // a past date, or null for today
   const [code, setCode] = useSaved("coin", "BTC");
   const [currency, setCurrency] = useSaved("currency", "INR");
-  const [amount, setAmount] = useSaved("amount", 50000); // the user's money, in that currency
 
-  const rates = useData(getRates, { seconds: 3 });
-  const rupees = useData(getRupeesPerDollar, { seconds: 3600 });
-  const forecasts = useData(getForecasts, { seconds: 60 });
+  const today = toDate(Date.now());
+  const live = picked === null;
+  const date = picked ?? today;
+  const nextDate = addDays(date, 1);
+  const coin = COINS.find((c) => c.code === code);
 
-  const coin = COINS.find((c) => c.code === code) ?? COINS[0];
-  const perDollar = currency === "INR" ? rupees.data : 1;
-  const show = (dollars) => money(dollars * perDollar, currency); // every live price is in dollars first
+  // We show the 24 hours before this moment and the 24 hours after it.
+  // A past day ends at midnight. Today "ends" right now.
+  const getEnd = () => (live ? Date.now() : midnight(nextDate));
 
-  function changeCurrency(next) {
-    if (next === currency) return;
-    setAmount(roughly(next === "INR" ? amount * rupees.data : amount / rupees.data));
-    setCurrency(next);
+  function choose(newCode) {
+    setCode(newCode);
+    window.scrollTo({ top: 0, behavior: "smooth" }); // on a phone the list is below the chart
   }
 
-  if (!rates.data || !rupees.data) {
-    return (
-      <p className="grid h-dvh place-items-center p-5 text-center font-sans text-xl">
-        {rates.failed
-          ? "Can't reach Binance for live prices. Trying again every 3 seconds."
-          : "Getting live prices"}
-      </p>
-    );
+  let reason; // why there is no forecast, if there isn't one
+  if (!coin.forecastColor) {
+    reason = "No forecast. The model only knows Bitcoin and Ethereum.";
+  } else if (nextDate.startsWith("2026-11")) {
+    reason = "No forecast. November 2026 is saved for testing the next model.";
   }
+
+  const rates = useData(() => (live ? getLiveRates() : getPastRates(date)), date, live && 5);
+  const rupees = useData(() => getRupees(date), date);
+  const line = useData(() => getLine(code, getEnd()), code + date, 60);
+  const forecast = useData(() => getForecast(code, getEnd()), reason ? null : code + date, live && 60);
+
+  const shownCurrency = rupees.data ? currency : "USD";
+  const perDollar = shownCurrency === "INR" ? rupees.data : 1;
+  const show = (dollars, digits) => money(dollars * perDollar, shownCurrency, digits);
+
+  const ready = rates.data && (rupees.data || rupees.failed);
+  const old = rates.old || rupees.old; // true while the numbers still belong to the previous date
+  const fade = old ? "opacity-30" : "";
+
+  const end = getEnd();
+  const rate = rates.data?.[code];
+  const points = old || line.old ? undefined : line.data;
+  const real = points && !live ? 100 * (points.at(-1)[1] / rate.price - 1) : undefined;
 
   return (
-    <div
-      style={{ "--coin": coin.color }}
-      className="bg-white font-sans text-[17px] text-ink max-lg:pb-16 lg:grid lg:h-dvh lg:min-h-[690px] lg:grid-cols-[340px_1fr]"
-    >
-      <aside className="flex min-h-0 flex-col">
-        <header className="flex items-center justify-between px-5 py-4 lg:px-6">
-          <strong className="figure text-[26px]">volcast</strong>
-          <Switch
-            label="Currency"
-            options={[
-              ["INR", "₹"],
-              ["USD", "$"],
-            ]}
-            value={currency}
-            onChange={changeCurrency}
-          />
-        </header>
-        <nav className="bg-white max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:p-2 lg:px-6 lg:pb-3">
-          <Switch
-            label="Page"
-            options={[
-              ["market", "Market"],
-              ["record", "Track record"],
-            ]}
-            value={page}
-            onChange={setPage}
-          />
-        </nav>
-        <CoinList rates={rates.data} chosen={coin} onChoose={setCode} show={show} />
-        <p
-          className={`px-5 py-2.5 text-[15px] lg:px-6 ${rates.failed ? "bg-ink text-white" : "max-lg:hidden"}`}
-        >
-          {rates.failed
-            ? "Can't reach Binance. These prices are old."
-            : "Live prices from Binance. Not trading advice."}
-        </p>
-      </aside>
+    <div className="font-sans text-[17px] leading-normal text-ink lg:grid lg:h-dvh lg:min-h-[660px] lg:grid-cols-[420px_1fr] lg:grid-rows-[auto_1fr]">
+      <header className="px-5 pt-4 lg:pt-8 lg:pr-16 lg:pl-10">
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-bold">volcast</h1>
+          <CurrencySwitch value={shownCurrency} onChange={setCurrency} />
+        </div>
+        <div className="pt-3 pb-6 lg:pt-6">
+          <DatePicker date={date} today={today} onPick={(next) => setPicked(next === today ? null : next)} />
+        </div>
+      </header>
 
-      {page === "market" ? (
-        <Market
-          coin={coin}
-          rate={rates.data[coin.code]}
-          forecasts={forecasts}
-          rupees={rupees.data}
-          currency={currency}
-          show={show}
-          amount={amount}
-          setAmount={setAmount}
-        />
-      ) : (
-        <TrackRecord coin={coin} amount={amount} currency={currency} />
+      {!ready && (
+        <p className="px-5 lg:col-start-2 lg:row-start-1 lg:pt-8">
+          {rates.failed ? "Can't reach Binance for prices. Trying again." : "Getting prices"}
+        </p>
+      )}
+
+      {ready && (
+        <>
+          <main className="flex flex-col lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-10">
+            <div className={`grid grid-cols-2 px-5 lg:px-0 ${fade}`}>
+              <Column title={coin.name} big={show(rate.price)}>
+                {rates.failed && "Can't reach Binance. This price is old. "}
+                {signed(rate.change)} {live ? "in 24 hours" : "that day"}
+                <br />
+                High {show(rate.high)}
+                <br />
+                Low {show(rate.low)}
+              </Column>
+              <NextDay
+                forecast={forecast}
+                reason={reason}
+                price={rate.price}
+                real={real}
+                live={live}
+                over={Date.now() > end + DAY}
+                show={show}
+              />
+            </div>
+            <div className="mt-10 mb-8 h-64 lg:mb-12 lg:grow">
+              {points && (
+                <Chart
+                  line={live ? [...points, [end, rate.price]] : points}
+                  end={end}
+                  price={rate.price}
+                  forecast={forecast.old ? undefined : forecast.data}
+                  waiting={!reason && (forecast.old || forecast.data === undefined)}
+                  color={coin.forecastColor}
+                  show={show}
+                  label={`The price of ${coin.name} on that day and the next`}
+                />
+              )}
+            </div>
+          </main>
+
+          <aside className="flex flex-col justify-between px-5 pb-6 lg:col-start-1 lg:row-start-2 lg:pr-16 lg:pl-10">
+            <div className={fade}>
+              <CoinList rates={rates.data} chosen={coin} onChoose={choose} show={show} />
+            </div>
+            <p className="pt-6 text-[15px] text-quiet">
+              In a test on 135 days, the price ended inside the forecast on about 8 days out of 10. Prices
+              from Binance. Not trading advice.
+            </p>
+          </aside>
+        </>
       )}
     </div>
   );

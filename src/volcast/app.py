@@ -1,40 +1,43 @@
 """The app's server. Start it from the repo root:  uv run volcast
 
-/                 the dashboard (React, built into web/dist)
-/api/forecasts    what the model expects in the next 24 hours, for each coin
-/docs             a page to try the API, made by FastAPI
+/                                          the page (React, built into web/dist)
+/api/forecast/BTC                          how far Bitcoin could move in the next 24 hours
+/api/forecast/BTC?at=2026-08-21T18:30Z     the same, asked at a moment in the past
+/docs                                      a page to try the API, made by FastAPI
 """
 
-import json
+from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 import httpx
+import pandas as pd
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
-from volcast.live import latest_prices, make_forecast
-from volcast.train import COINS, MODEL_FILE
+from volcast.forecast import forecast
 
-DASHBOARD = Path("web/dist")
-models = json.loads(MODEL_FILE.read_text())
+PAGE = Path("web/dist")
 
 app = FastAPI(title="volcast")
 
 
-@app.get("/api/forecasts")
-def forecasts() -> dict:
+@app.get("/api/forecast/{coin}")
+def get_forecast(coin: Literal["BTC", "ETH"], at: datetime | None = None) -> dict:
+    now = pd.Timestamp.now("UTC")
+    moment = min(pd.to_datetime(at or now, utc=True), now).floor("min")
     try:
-        return {coin: make_forecast(latest_prices(symbol), models[coin]) for coin, symbol in COINS.items()}
+        return {"forecast": forecast(coin, moment)}
     except httpx.HTTPError:
-        raise HTTPException(503, "Can't get fresh prices from Binance right now.")
+        raise HTTPException(503, "Can't get prices from Binance right now.")
 
 
-if DASHBOARD.exists():
-    app.mount("/", StaticFiles(directory=DASHBOARD, html=True))
+if PAGE.exists():
+    app.mount("/", StaticFiles(directory=PAGE, html=True))
 
 
 def main() -> None:
-    if not DASHBOARD.exists():
-        print("No dashboard yet. Build it first:  cd web && npm install && npm run build")
+    if not PAGE.exists():
+        print("The page isn't built yet. Run:  cd web && npm install && npm run build")
     uvicorn.run(app, port=8000)

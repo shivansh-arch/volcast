@@ -1,9 +1,10 @@
-// Every request the app makes:
-//   Binance       live and past prices. Free, no account needed.
-//   Frankfurter   how many rupees one dollar costs. Free, updated once a day.
+// Every request the page makes:
+//   Binance       prices, live or from the past. Free, no account needed.
+//   Frankfurter   how many rupees one dollar cost on a date. Free.
 //   /api          our own Python server, which runs the model.
 
 import { COINS } from "./coins";
+import { DAY, midnight } from "./dates";
 
 const BINANCE = "https://data-api.binance.vision/api/v3";
 
@@ -13,40 +14,56 @@ async function getJson(url) {
   return answer.json();
 }
 
-// Live rates in dollars: { BTC: { price, change, volume }, ETH: ... }
-export async function getRates() {
+const rate = (open, high, low, price) => ({
+  price: Number(price),
+  high: Number(high),
+  low: Number(low),
+  change: 100 * (price / open - 1), // in percent
+});
+
+// The last 24 hours of every coin, in dollars: { BTC: { price, high, low, change }, ETH: ... }
+export async function getLiveRates() {
   const pairs = JSON.stringify(COINS.map((coin) => coin.code + "USDT"));
   const rows = await getJson(`${BINANCE}/ticker/24hr?type=MINI&symbols=${encodeURIComponent(pairs)}`);
   const rates = {};
   for (const row of rows) {
-    rates[row.symbol.replace("USDT", "")] = {
-      price: Number(row.lastPrice),
-      change: 100 * (row.lastPrice / row.openPrice - 1), // in the last 24 hours, in percent
-      volume: Number(row.quoteVolume), // traded in the last 24 hours, in dollars
-    };
+    rates[row.symbol.replace("USDT", "")] = rate(row.openPrice, row.highPrice, row.lowPrice, row.lastPrice);
   }
   return rates;
 }
 
-// Past prices in dollars, oldest first: [{ time, high, low, price }, ...]
-export async function getHistory(code, interval, limit) {
-  const rows = await getJson(`${BINANCE}/klines?symbol=${code}USDT&interval=${interval}&limit=${limit}`);
-  return rows.map((row) => ({
-    time: row[6], // when this step closed
-    high: Number(row[2]),
-    low: Number(row[3]),
-    price: Number(row[4]), // the price at that moment
-  }));
+// The same for a day in the past, from midnight to midnight.
+export async function getPastRates(date) {
+  // Binance's days follow London time, so tell it how far ahead we are: "5:30" in India.
+  const minutes = -new Date(midnight(date)).getTimezoneOffset();
+  const zone = `${Math.trunc(minutes / 60)}:${String(Math.abs(minutes % 60)).padStart(2, "0")}`;
+
+  const rates = {};
+  await Promise.all(
+    COINS.map(async ({ code }) => {
+      const day = `interval=1d&timeZone=${zone}&startTime=${midnight(date)}&limit=1`;
+      const [[, open, high, low, close]] = await getJson(`${BINANCE}/klines?symbol=${code}USDT&${day}`);
+      rates[code] = rate(open, high, low, close);
+    }),
+  );
+  return rates;
 }
 
-export async function getRupeesPerDollar() {
-  try {
-    const answer = await getJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR");
-    return answer.rates.INR;
-  } catch {
-    return 93.5; // the rate on 28 December 2026. It moves slowly, so an old one is better than none.
-  }
+// The price every 15 minutes, in the 24 hours before `end` and the 24 hours after it:
+// [[time, price], ...]
+export async function getLine(code, end) {
+  const days = `interval=15m&startTime=${end - DAY}&endTime=${end + DAY - 1}`;
+  const rows = await getJson(`${BINANCE}/klines?symbol=${code}USDT&${days}`);
+  return rows.map((row) => [Math.min(row[6] + 1, Date.now()), Number(row[4])]); // when it closed, and at what price
 }
 
-export const getForecasts = () => getJson("/api/forecasts");
-export const getTrackRecord = () => getJson("/track-record.json");
+export async function getRupees(date) {
+  const answer = await getJson(`https://api.frankfurter.dev/v1/${date}?base=USD&symbols=INR`);
+  return answer.rates.INR;
+}
+
+// How far the model thinks the price could move in the 24 hours after `end`, in percent.
+export async function getForecast(code, end) {
+  const answer = await getJson(`/api/forecast/${code}?at=${new Date(end).toISOString()}`);
+  return answer.forecast;
+}

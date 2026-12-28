@@ -9,3 +9,6 @@ wheels/
 # Virtual environments
 .venv
 data/
+
+# JavaScript packages
+node_modules/

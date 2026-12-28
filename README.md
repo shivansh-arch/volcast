@@ -1,10 +1,15 @@
 # volcast
 
-volcast predicts how much Bitcoin and Ethereum will move tomorrow: the size of the move, not the direction. Over 135 test days, its error was 12% lower than simply assuming tomorrow will be like today.
+A crypto dashboard with live rates for 10 coins and one extra: for Bitcoin and Ethereum, it predicts **how much the price could move in the next 24 hours**. The size of the move, not the direction.
 
-![The volcast page on 22 August 2026. The forecast for Bitcoin is plus or minus 3.3%, and the price ended the day inside that range.](web/preview.png)
+The prediction comes from a small machine learning model. Over 135 test days, its error was 12% lower than simply assuming tomorrow will be like today.
 
-You can open this page on your own laptop in three commands: see [Run it](#run-it).
+![The volcast dashboard: live rates for 10 coins on the left, and Bitcoin's price chart on the right. A white shape shows where the price will probably stay in the next 24 hours.](docs/dashboard.png)
+
+- **Market:** live prices in ₹ or $, with charts from 1 day to 1 year. The white shape is the forecast. Type in your money to see what it means for you.
+- **Track record:** replay 135 past days and see when the forecast was right and when it was wrong.
+
+Want to try it? See [Run it](#run-it).
 
 ## The problem
 
@@ -27,7 +32,7 @@ Friday, 21 August 2026 was wild: Bitcoin's swing was 4.10%. What would you expec
 
 HAR is a linear regression that learns from past days how much to trust each of its three inputs. It has learned that the day after a wild day is usually still rough, but calmer.
 
-The picture at the top shows this same Saturday.
+The app's Track record tab opens on this same Saturday.
 
 ## Results
 
@@ -42,6 +47,8 @@ The score is RMSE, in percentage points: the typical miss, with big misses count
 | **HAR** | **0.609** | **0.832** |
 
 HAR's error is 12% lower than the naive forecast's on both coins. It is also 7 to 8% lower than the 7-day average's, but that lead is shakier, as the next section shows.
+
+This test makes one forecast a day, at midnight UTC, but the app makes a new one every minute. So [`any_hour.py`](src/volcast/any_hour.py) repeats the test for days that start at each of the 24 hours. HAR's error is 10 to 12% lower than the naive forecast's every time.
 
 ## Where it falls short
 
@@ -61,30 +68,43 @@ The data is Binance's [public one-minute prices](https://github.com/binance/bina
 | [`baseline.py`](src/volcast/baseline.py) | The naive forecast, and the error measures (RMSE and MAE) |
 | [`har.py`](src/volcast/har.py) | HAR's three inputs, and a quick first test on the last 20% of days |
 | [`walk_forward.py`](src/volcast/walk_forward.py) | The walk-forward test: the 135 days above, one at a time |
-| [`export.py`](src/volcast/export.py) | Adds a forecast for the first day with no prices yet, and saves every number the page shows |
-| [`web/`](web) | The page. Plain HTML, CSS and JavaScript that read `data.json`, with nothing to build |
+| [`any_hour.py`](src/volcast/any_hour.py) | The same test for days that start at any other hour |
+| [`train.py`](src/volcast/train.py) | Trains the model on the whole year and saves it: four numbers per coin |
+| [`live.py`](src/volcast/live.py) | Gets the last 31 days of prices from Binance and forecasts the next 24 hours |
+| [`app.py`](src/volcast/app.py) | The app's server: gives the page its forecasts |
+| [`track_record.py`](src/volcast/track_record.py) | Saves the 135 test days for the Track record tab |
+| [`web/src/`](web/src) | The page. `App.jsx` is the whole screen, and each big part has its own file |
 
-Built with Python, pandas and scikit-learn. HAR (heterogeneous autoregressive) comes from [Corsi, 2009](https://doi.org/10.1093/jjfinec/nbp001). That paper averages over 5 and 22 working days. Crypto trades every day, so here it is 7 and 30.
+**How the parts talk.** The page asks Binance for live prices by itself, every 3 seconds. A forecast needs a lot more: 44,640 one-minute prices per coin. So the Python server downloads those once, asks only for the new minutes after that, runs the model, and gives the page the result at `/api/forecasts`.
+
+Built with Python, pandas, scikit-learn and FastAPI, and with React and Tailwind CSS for the page. HAR (heterogeneous autoregressive) comes from [Corsi, 2009](https://doi.org/10.1093/jjfinec/nbp001). That paper averages over 5 and 22 working days. Crypto trades every day, so here it is 7 and 30.
 
 ## Run it
 
-**See the page.** Its numbers are saved in this repo, so Python is all you need:
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) for the Python part and [Node.js](https://github.com/nvm-sh/nvm#installing-and-updating) 22.12 or newer for the page.
 
 ```bash
 git clone https://github.com/shivansh-arch/volcast.git
-cd volcast
-python3 -m http.server 8000 --directory web
+cd volcast/web
+npm install          # downloads React and Tailwind
+npm run build        # builds the page
+cd ..
+uv run volcast       # starts the app
 ```
 
-Now open <http://localhost:8000>. Double-clicking `index.html` won't work, because browsers don't let a page read `data.json` straight from your disk.
+Now open <http://localhost:8000>. The first forecast takes a few seconds, because the server has to download 31 days of prices.
 
-**Rebuild the numbers.** You need Linux or WSL, with [uv](https://docs.astral.sh/uv/getting-started/installation/) and `wget`:
+**Change the page.** Keep `uv run volcast` running. In a second terminal, run `npm run dev` inside `web/` and open <http://localhost:5173>. It shows every change as soon as you save.
+
+**Rebuild the model.** The trained model is saved in this repo, so you only need this if you change it. It needs Linux or WSL, with `wget`:
 
 ```bash
 bash scripts/download.sh                 # 24 files, 50 MB
 uv run python -m volcast.data            # builds one clean table per coin
 uv run python -m volcast.walk_forward    # runs the 135-day test
-uv run python -m volcast.export          # saves the page's numbers in web/data.json
+uv run python -m volcast.any_hour        # runs it for all 24 start hours
+uv run python -m volcast.train           # trains the app's model: src/volcast/model.json
+uv run python -m volcast.track_record    # saves the test days for the app
 ```
 
 The test prints the scores in the results table as fractions, so 0.609 shows up as 0.00609.
@@ -93,4 +113,4 @@ The test prints the scores in the results table as fractions, so 0.609 shows up 
 
 1. **Tell the model about weekends.** Bitcoin's average swing is 1.5% on weekend days and 2.4% on weekdays, and HAR doesn't look at the calendar yet.
 2. **Test that on November 2026.** The weekend pattern was found using the full year, test days included, so it needs a month the project has never touched.
-3. **Run it every day**, so the forecast is for a real tomorrow. For now the prices stop on 31 October 2026, so the newest forecast is for 1 November, and the page says it isn't live.
+3. **Put it online**, with a CI/CD pipeline that tests and deploys every change.

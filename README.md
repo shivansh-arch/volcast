@@ -2,6 +2,10 @@
 
 volcast predicts how much Bitcoin and Ethereum will move tomorrow: the size of the move, not the direction. Over 135 test days, its error was 12% lower than simply assuming tomorrow will be like today.
 
+![The volcast page on 22 August 2026. The forecast for Bitcoin is plus or minus 3.3%, and the price ended the day inside that range.](web/preview.png)
+
+You can open this page on your own laptop in three commands: see [Run it](#run-it).
+
 ## The problem
 
 Say you have ₹50,000 of laptop money in Bitcoin. On a calm 1% day it might gain or lose about ₹500. On a wild 4% day, about ₹2,000. If you knew tonight which kind of day tomorrow will be, you could decide how much to leave in.
@@ -22,6 +26,8 @@ Friday, 21 August 2026 was wild: Bitcoin's swing was 4.10%. What would you expec
 | What really happened | | 2.77% |
 
 HAR is a linear regression that learns from past days how much to trust each of its three inputs. It has learned that the day after a wild day is usually still rough, but calmer.
+
+The picture at the top shows this same Saturday.
 
 ## Results
 
@@ -55,25 +61,36 @@ The data is Binance's [public one-minute prices](https://github.com/binance/bina
 | [`baseline.py`](src/volcast/baseline.py) | The naive forecast, and the error measures (RMSE and MAE) |
 | [`har.py`](src/volcast/har.py) | HAR's three inputs, and a quick first test on the last 20% of days |
 | [`walk_forward.py`](src/volcast/walk_forward.py) | The walk-forward test: the 135 days above, one at a time |
+| [`export.py`](src/volcast/export.py) | Adds a forecast for the first day with no prices yet, and saves every number the page shows |
+| [`web/`](web) | The page. Plain HTML, CSS and JavaScript that read `data.json`, with nothing to build |
 
 Built with Python, pandas and scikit-learn. HAR (heterogeneous autoregressive) comes from [Corsi, 2009](https://doi.org/10.1093/jjfinec/nbp001). That paper averages over 5 and 22 working days. Crypto trades every day, so here it is 7 and 30.
 
 ## Run it
 
-You need Linux or WSL, with [uv](https://docs.astral.sh/uv/getting-started/installation/) and `wget`.
+**See the page.** Its numbers are saved in this repo, so Python is all you need:
 
 ```bash
 git clone https://github.com/shivansh-arch/volcast.git
 cd volcast
+python3 -m http.server 8000 --directory web
+```
+
+Now open <http://localhost:8000>. Double-clicking `index.html` won't work, because browsers don't let a page read `data.json` straight from your disk.
+
+**Rebuild the numbers.** You need Linux or WSL, with [uv](https://docs.astral.sh/uv/getting-started/installation/) and `wget`:
+
+```bash
 bash scripts/download.sh                 # 24 files, 50 MB
 uv run python -m volcast.data            # builds one clean table per coin
 uv run python -m volcast.walk_forward    # runs the 135-day test
+uv run python -m volcast.export          # saves the page's numbers in web/data.json
 ```
 
-The last command prints the scores in the results table as fractions, so 0.609 shows up as 0.00609.
+The test prints the scores in the results table as fractions, so 0.609 shows up as 0.00609.
 
 ## What's next
 
 1. **Tell the model about weekends.** Bitcoin's average swing is 1.5% on weekend days and 2.4% on weekdays, and HAR doesn't look at the calendar yet.
 2. **Test that on November 2026.** The weekend pattern was found using the full year, test days included, so it needs a month the project has never touched.
-3. **Run it every day**, so the forecast is for a real tomorrow.
+3. **Run it every day**, so the forecast is for a real tomorrow. For now the prices stop on 31 October 2026, so the newest forecast is for 1 November, and the page says it isn't live.

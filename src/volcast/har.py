@@ -11,7 +11,9 @@ def har_features(rv: pd.Series) -> pd.DataFrame:
     df["daily"] = past
     df["weekly"] = past.rolling(7).mean()
     df["monthly"] = past.rolling(30).mean()
-    return df.dropna()
+    # Drop the first 30 days: not enough history yet. A row with inputs but no "rv"
+    # stays, because that is tomorrow, the day we want to forecast.
+    return df.dropna(subset=["daily", "weekly", "monthly"])
 
 
 def evaluate(symbol: str) -> None:

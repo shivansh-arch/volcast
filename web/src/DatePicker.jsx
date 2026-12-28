@@ -19,8 +19,9 @@ export default function DatePicker({ date, today, onPick }) {
 
   return (
     <div className="flex items-center">
-      {/* The browser's own date box lies on top, invisible. We only show its value in a nicer way. */}
-      <label className="relative mr-2 border-b-2 text-3xl font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-4">
+      {/* The browser's own date box lies on top, invisible. We only show its value in a nicer way.
+          While it is selected, the line below the date gets thicker. */}
+      <label className="relative mr-2 border-b-2 text-3xl font-semibold has-focus-visible:shadow-[0_3px]">
         {longDate(midnight(date))}
         <input
           ref={box}

@@ -1,0 +1,166 @@
+/* One idea runs through the first screen:
+   white = what volcast expected, black = what really happened. */
+
+:root {
+  color-scheme: only light;
+  --ink: #111;
+  --paper: #fff;
+  --side: max(20px, 5vw, 50vw - 640px); /* side margin, so the content is at most 1280px wide */
+  font: 400 18px/1.45 "Anek Latin", system-ui, sans-serif;
+  scroll-behavior: smooth;
+}
+/* Each coin paints the page in its own colour. */
+[data-coin="BTC"] { --coin: #e8710a; }
+[data-coin="ETH"] { --coin: #7385ee; }
+
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; color: var(--ink); background: var(--coin); }
+section { padding: 72px var(--side); }
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1 { font-size: clamp(30px, 2.5vw, 37px); line-height: 1.1; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: 34px; line-height: 1.1; font-weight: 600; }
+h3 { font-size: 21px; line-height: 1.2; font-weight: 700; margin-bottom: 8px; }
+a { color: inherit; font-weight: 600; text-underline-offset: 4px; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid; outline-offset: 3px; }
+
+.logo, .huge, dd { font-weight: 800; font-stretch: 125%; line-height: 1; white-space: nowrap; }
+.huge { font-size: clamp(100px, 11.4vw, 156px); letter-spacing: -.045em; margin: 16px 0 4px -.03em; }
+
+/* A row of joined buttons. The black background shows through the 2px gaps. */
+.switch { display: flex; flex-wrap: wrap; gap: 2px; border: 2px solid var(--ink); background: var(--ink); }
+.switch button { flex: auto; border: 0; border-radius: 0; background: var(--coin); padding: 6px 14px 4px; font-weight: 600; cursor: pointer; }
+.switch [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+/* ---------- 1. One day ---------- */
+
+.hero {
+  background: var(--coin);
+  padding-block: 0 24px;
+  display: grid;
+  grid-template: "header header" "answer chart" "guesses guesses" "timeline timeline" / 5fr 7fr;
+  column-gap: 40px;
+}
+header { grid-area: header; display: flex; align-items: center; gap: 28px; height: 76px; font-size: 17px; z-index: 1; }
+header a { margin-left: auto; background: var(--coin); } /* its background hides a line running off the top */
+header > :not(p) { flex: none; }
+.logo { font-size: 26px; }
+
+.answer { grid-area: answer; padding-block: 12px 32px; }
+#forecast { margin-left: -.055em; }
+.money { font-size: 21px; line-height: 1.4; text-wrap: pretty; }
+#amount { field-sizing: content; padding: 0; border: 0; border-bottom: 2px solid; border-radius: 0; background: none; font-weight: 700; }
+#status { display: inline-block; margin-top: 14px; padding: 5px 12px 3px; background: var(--ink); color: var(--paper); font-size: 17px; }
+
+/* The chart leaves room on the right for the rupee labels and below for the dates.
+   It may draw above its own box, so a wild day runs off the top of the page. */
+.chart { grid-area: chart; position: relative; margin: 0 80px 40px 0; }
+.chart svg { position: absolute; width: 100%; height: 100%; overflow: visible; clip-path: inset(-100vh 0 0 0); }
+.chart span { position: absolute; line-height: 1.2; white-space: nowrap; }
+path { fill: none; stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.white { fill: var(--paper); }
+.black { stroke: var(--ink); }
+#high, #low { right: -80px; font-weight: 700; transform: translateY(-45%); }
+#no-prices { right: 24px; top: 50%; text-align: right; transform: translateY(-50%); }
+.chart .tick { top: 100%; }
+#tick-before { left: 0; }
+#tick-chosen { left: 33.33%; } /* 12 of the 36 hours */
+.tick { position: absolute; padding: 6px 0 0 8px; border-left: 2px solid; font-size: 16px; line-height: 1; }
+
+#cone .white { animation: open .9s cubic-bezier(.2, .8, .2, 1); transition: d .15s linear; }
+@keyframes open { from { transform: scale(0); } }
+
+.guesses { grid-area: guesses; border-top: 2px solid; padding-block: 14px 24px; display: grid; grid-template-columns: 5fr 7fr; gap: 40px; font-size: 17px; line-height: 1.35; }
+dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+dl div { display: flex; flex-direction: column; justify-content: space-between; }
+dd { font-size: 40px; letter-spacing: -.03em; margin-top: 4px; }
+
+.timeline { grid-area: timeline; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px 32px; font-size: 17px; }
+#play { min-width: 8em; }
+.strip, #months { grid-column: 1 / -1; position: relative; }
+.strip { height: 104px; }
+.strip svg { display: block; width: 100%; height: 100%; }
+.strip path { stroke-width: 1.5px; }
+#peak { position: absolute; top: 0; margin-left: 14px; font-size: 16px; line-height: 1; font-weight: 700; }
+#months { height: 24px; margin-top: -12px; }
+
+/* The slider lies on top of the strip. Its handle is the black vertical line.
+   The handle is 28px wide so it is easy to grab. The slider sticks out 14px on each
+   side, which keeps the middle of the handle exactly on the chosen day. */
+#day {
+  --handle: radial-gradient(circle, var(--ink) 9px, #0000 9.5px), linear-gradient(var(--ink) 0 0) center / 3px 100% no-repeat;
+  appearance: none;
+  position: absolute;
+  inset: 0 -14px;
+  width: calc(100% + 28px);
+  height: 100%;
+  margin: 0;
+  background: none;
+  cursor: ew-resize;
+}
+#day::-webkit-slider-runnable-track { height: 100%; }
+#day::-moz-range-track { height: 100%; }
+#day::-webkit-slider-thumb { appearance: none; width: 28px; height: 100%; background: var(--handle); }
+#day::-moz-range-thumb { width: 28px; height: 100%; border: 0; border-radius: 0; background: var(--handle); }
+
+/* ---------- 2. The score ---------- */
+
+.score { background: var(--paper); display: grid; grid-template-columns: 5fr 7fr; gap: 56px 40px; }
+.bars { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 20px; margin-block: 20px 16px; }
+.bars b { padding: 8px 12px 5px; background: #d4d4d4; text-align: right; }
+#bar-har { background: var(--coin); }
+
+/* ---------- 3. How it works ---------- */
+
+.how { background: var(--ink); color: var(--paper); display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px 40px; padding-bottom: 40px; }
+.how h2, footer { grid-column: 1 / -1; }
+.how p { margin-bottom: 8px; }
+.picture { display: flex; flex-direction: column; justify-content: end; gap: 10px; height: 110px; margin-bottom: 24px; }
+.picture svg { width: 100%; height: 100%; }
+#line-wildest { stroke: var(--coin); }
+#line-calmest { stroke: var(--paper); }
+
+/* A row of 30 small squares, one per day: grey before --from, coloured up to --to. */
+.picture i {
+  --square: calc(100% / 30);
+  height: 16px;
+  background: linear-gradient(90deg, #6b6b6b calc(var(--from) * var(--square)), var(--coin) 0 calc(var(--to) * var(--square)), #0000 0);
+  mask: repeating-linear-gradient(90deg, #000 0 calc(var(--square) - 3px), #0000 0 var(--square));
+}
+footer { margin-top: 32px; padding-top: 16px; border-top: 2px solid; font-size: 17px; }
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 1180px) {
+  header p { display: none; }
+}
+
+/* Phones and small tablets: everything in one column */
+
+@media (max-width: 960px) {
+  h1 { font-size: clamp(26px, 8.2vw, 34px); }
+  #status { font-size: clamp(14px, 4.3vw, 17px); }
+  .huge { font-size: min(26vw, 156px); }
+  .hero, .guesses, .timeline, .score, .how, .bars { display: block; }
+  header { gap: 12px; }
+  header a { display: none; }
+  .logo { font-size: 24px; }
+  .hero .switch { margin-left: auto; }
+  .switch button { padding-inline: 10px; }
+  .chart { height: 250px; margin: 0 70px 52px 0; }
+  .chart svg { overflow: hidden; clip-path: none; }
+  #high, #low { right: -70px; }
+  dl { display: block; margin-top: 10px; }
+  dl div { flex-direction: row; align-items: center; }
+  dd { font-size: 32px; margin: 4px 0; }
+  .timeline .switch { margin-block: 12px 16px; }
+  .timeline .switch button { flex: 1 1 40%; }
+  #months { margin: 0 0 16px; }
+  .score > div, .how > div { margin-bottom: 48px; }
+  .bars b { display: block; margin: 2px 0 12px; }
+  .how h2 { margin-bottom: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

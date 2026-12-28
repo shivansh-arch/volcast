@@ -131,7 +131,7 @@ footer { margin-top: 32px; padding-top: 16px; border-top: 2px solid; font-size: 
 
 /* ---------- Smaller screens ---------- */
 
-@media (max-width: 1180px) {
+@media (max-width: 1250px) {
   header p { display: none; }
 }
 

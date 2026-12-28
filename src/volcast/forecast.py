@@ -1,4 +1,4 @@
-"""Forecast the 24 hours after any moment, for Bitcoin and Ethereum.
+"""Forecast the 24 hours after any moment, for each of the 10 coins.
 
 It never cheats. For a date in the past, it goes back in time: the model learns only
 from the days before that date, and sees only the prices up to that date.

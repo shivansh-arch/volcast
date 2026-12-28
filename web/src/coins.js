@@ -1,7 +1,7 @@
-// The coins in the list. The model has only learned the two that have a forecast colour.
+// The coins in the list. The model has learned all of them (see COINS in swings.py).
 export const COINS = [
-  { code: "BTC", name: "Bitcoin", forecastColor: "#fcc78b" },
-  { code: "ETH", name: "Ethereum", forecastColor: "#c6cafc" },
+  { code: "BTC", name: "Bitcoin" },
+  { code: "ETH", name: "Ethereum" },
   { code: "SOL", name: "Solana" },
   { code: "XRP", name: "XRP" },
   { code: "BNB", name: "BNB" },

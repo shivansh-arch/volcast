@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 // Loads something from the internet: right away, again when `key` changes, and then every
-// `seconds`. If it fails, it tries again after 5 seconds. A key of null loads nothing.
+// `seconds`. If it fails, it tries again after 5 seconds.
 //   data     the answer, or undefined while we wait for the first one
 //   old      true while `data` still belongs to the previous key
 //   failed   true if the last try failed
@@ -9,7 +9,6 @@ export function useData(load, key, seconds) {
   const [result, setResult] = useState({});
 
   useEffect(() => {
-    if (key === null) return;
     // Pick one date, then quickly another: a late answer for the first must not replace
     // the second. So each run stops listening as soon as the next one starts.
     let listening = true;

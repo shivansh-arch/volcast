@@ -33,17 +33,10 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" }); // on a phone the list is below the chart
   }
 
-  let reason; // why there is no forecast, if there isn't one
-  if (!coin.forecastColor) {
-    reason = "No forecast. The model only knows Bitcoin and Ethereum.";
-  } else if (nextDate.startsWith("2026-11")) {
-    reason = "No forecast. November 2026 is saved for testing the next model.";
-  }
-
   const rates = useData(() => (live ? getLiveRates() : getPastRates(date)), date, live && 5);
   const rupees = useData(() => getRupees(date), date);
   const line = useData(() => getLine(code, getEnd()), code + date, 60);
-  const forecast = useData(() => getForecast(code, getEnd()), reason ? null : code + date, live && 60);
+  const forecast = useData(() => getForecast(code, getEnd()), code + date, live && 60);
 
   const shownCurrency = rupees.data ? currency : "USD";
   const perDollar = shownCurrency === "INR" ? rupees.data : 1;
@@ -90,7 +83,7 @@ export default function App() {
               </Column>
               <NextDay
                 forecast={forecast}
-                reason={reason}
+                coin={coin}
                 price={rate.price}
                 real={real}
                 live={live}
@@ -105,8 +98,6 @@ export default function App() {
                   end={end}
                   price={rate.price}
                   forecast={forecast.old ? undefined : forecast.data}
-                  waiting={!reason && (forecast.old || forecast.data === undefined)}
-                  color={coin.forecastColor}
                   show={show}
                   label={`The price of ${coin.name} on that day and the next`}
                 />
@@ -119,8 +110,8 @@ export default function App() {
               <CoinList rates={rates.data} chosen={coin} onChoose={choose} show={show} />
             </div>
             <p className="pt-6 text-[15px] text-quiet">
-              In a test on 135 days, the price ended inside the forecast on about 8 days out of 10. Prices
-              from Binance. Not trading advice.
+              Since 2021, the price ended inside the forecast on about 3 days out of 4. Prices from Binance.
+              Not trading advice.
             </p>
           </aside>
         </>

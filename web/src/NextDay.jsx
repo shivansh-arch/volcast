@@ -2,20 +2,17 @@ import Column from "./Column";
 import { percent, signed } from "./format";
 
 // The day after the chosen one: what volcast expected, and what really happened.
-//   forecast   from useData. Its data is null if the model had seen too few days by then (under 200).
-//   reason     why we don't even ask for a forecast, if that is so
+//   forecast   from useData. Its data is null if the coin was too new: the model needs 200 days.
+//   coin       the chosen coin
 //   price      the price when that day begins
 //   real       how far the price moved, in percent, or nothing if we don't know (yet)
 //   live       true if the user looks at today, so that day is still to come
 //   over       true once that day has ended
-export default function NextDay({ forecast, reason, price, real, live, over, show }) {
+export default function NextDay({ forecast, coin, price, real, live, over, show }) {
   if (forecast.data === null && !forecast.old) {
-    reason = "No forecast. The model starts in June 2026.";
-  }
-  if (reason) {
     return (
       <Column title="Next day" big={real === undefined ? "" : signed(real)}>
-        {reason}
+        No forecast. {coin.name} was still too new.
       </Column>
     );
   }

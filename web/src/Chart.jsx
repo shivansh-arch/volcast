@@ -4,17 +4,16 @@ import { DAY } from "./dates";
 import { clock, shortDate } from "./format";
 
 // Two days in one picture. The left half is the chosen day, the right half is the next one.
-// The black line is what happened. The coloured shape is where volcast expected it to stay.
+// The black line is what happened. The orange shape is where volcast expected it to stay.
 //   line       [[time, price], ...]
 //   end        the moment in the middle, where the chosen day ends
 //   price      the price at that moment
-//   forecast   in percent, or nothing
-//   waiting    true while the forecast is still on its way
-export default function Chart({ line, end, price, forecast, waiting, color, show, label }) {
+//   forecast   in percent. It is undefined while we wait for it, and null if there is none.
+export default function Chart({ line, end, price, forecast, show, label }) {
   const [touched, setTouched] = useState(null); // the point under the mouse or finger
 
   // While we wait for the forecast, leave room for one of 3%. Then the line won't jump much.
-  const reach = (price * (forecast ?? (waiting ? 3 : 0))) / 100;
+  const reach = (price * (forecast === undefined ? 3 : (forecast ?? 0))) / 100;
   const high = price + reach;
   const low = price - reach;
   const prices = line.map((point) => point[1]);
@@ -50,7 +49,7 @@ export default function Chart({ line, end, price, forecast, waiting, color, show
         preserveAspectRatio="none"
         className="absolute size-full overflow-visible"
       >
-        {forecast && <path d={shape} fill={color} className="motion-safe:animate-open" />}
+        {forecast && <path d={shape} className="fill-forecast motion-safe:animate-open" />}
         <polyline
           points={line.map(([time, value]) => `${x(time)},${y(value)}`).join(" ")}
           className="fill-none stroke-ink stroke-[2.5]"

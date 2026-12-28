@@ -1,13 +1,13 @@
 # volcast
 
-Pick a date and see what 10 crypto coins cost that day, and what happened the day after. Pick today and you get a forecast: **how much Bitcoin or Ethereum could move in the next 24 hours**. The size of the move, not the direction.
+Pick a date and see what 10 crypto coins cost that day, how much a model expected them to move the next day, and what really happened. Pick today and you get a forecast for the next 24 hours: **how much the price could move**. The size of the move, not the direction.
 
-The forecast comes from a small machine learning model. Over 135 test days, its error was 12% lower than simply assuming tomorrow will be like today.
+The forecast comes from a small machine learning model. In a test on 10 coins and every day since 2021, its error was 5 to 15% lower than simply assuming tomorrow will be like today.
 
 ![The volcast app. On the left, the date and a list of 10 coins with their prices. On the right, a black line shows Bitcoin's last 24 hours, and an orange shape shows where the price will probably stay in the next 24 hours.](docs/dashboard.png)
 
 - **Today:** live prices in ₹ or $, and the forecast. The orange shape is where the price will probably stay.
-- **A past date:** that day's prices, what the model expected, and what really happened. The model only uses what was known by then. Prices go back to 2021, forecasts to June 2026.
+- **A past date:** that day's prices, what the model expected, and what really happened. The model only uses what was known by then. You can go back to 2021.
 
 Want to try it? See [Run it](#run-it).
 
@@ -32,11 +32,11 @@ Friday, 21 August 2026 was wild: Bitcoin's swing was 4.10%. What would you expec
 
 HAR is a linear regression that learns from past days how much to trust each of its three inputs. It has learned that the day after a wild day is usually still rough, but calmer.
 
-To see this day in the app, pick 21 August 2026. Its numbers are a little different, because a day in the app starts at midnight where you are, and here it starts at midnight UTC.
+To see this day in the app, pick 21 August 2026. Its numbers are a little different, for two reasons: the app has learned from more days, and its days start at midnight where you are, not at midnight UTC.
 
 ## Results
 
-One day proves nothing, so the real test is 135 days per coin, from 19 June to 31 October 2026. For each day, the model trains on all the days before it (200 at the start), makes a forecast, and only then sees the answer.
+One day proves nothing, so the first test is 135 days per coin, from 19 June to 31 October 2026. For each day, the model trains on all the days before it (200 at the start), makes a forecast, and only then sees the answer.
 
 The score is RMSE, in percentage points: the typical miss, with big misses counted extra. Lower is better.
 
@@ -46,19 +46,36 @@ The score is RMSE, in percentage points: the typical miss, with big misses count
 | 7-day average | 0.653 | 0.901 |
 | **HAR** | **0.609** | **0.832** |
 
-HAR's error is 12% lower than the naive forecast's on both coins. It is also 7 to 8% lower than the 7-day average's, but that lead is shakier, as the next section shows.
+HAR's error is 12% lower than the naive forecast's on both coins. It is also 7 to 8% lower than the 7-day average's, but over 135 days that second lead could still be luck.
 
-The days in this test start at midnight UTC, but people open the app at any time. So [`any_hour.py`](src/volcast/any_hour.py) repeats the test with days that start at each of the 24 hours. HAR's error is 11 to 13% lower than the naive forecast's every time. And on about 8 days out of 10, the price ended the day inside the forecast.
+So [`big_test.py`](src/volcast/big_test.py) runs the same test on 10 coins and every day from 2021 to October 2026, about 21,000 days in total. HAR beats both simple methods on every coin:
+
+| | Naive | 7-day average | HAR | Ended inside the forecast |
+|---|---|---|---|---|
+| Bitcoin | 1.26 | 1.21 | **1.11** | 75% of days |
+| Ethereum | 1.61 | 1.59 | **1.43** | 74% |
+| Solana | 2.17 | 2.39 | **2.01** | 75% |
+| XRP | 2.69 | 2.63 | **2.38** | 79% |
+| BNB | 1.60 | 1.63 | **1.45** | 77% |
+| Dogecoin | 3.69 | 4.01 | **3.50** | 79% |
+| Tron | 1.47 | 1.48 | **1.33** | 77% |
+| Litecoin | 2.32 | 2.10 | **1.99** | 77% |
+| Cardano | 2.65 | 2.42 | **2.28** | 78% |
+| Uniswap | 2.56 | 2.29 | **2.18** | 76% |
+
+The errors are bigger here because the earlier years were much wilder. The last column shows how often the price ended the next day inside the app's orange shape: about 3 days out of 4.
+
+The days in both tests start at midnight UTC, but people open the app at any time. So [`any_hour.py`](src/volcast/any_hour.py) tries days that start at each of the 24 hours, on Bitcoin's and Ethereum's last year. HAR's error is 9 to 11% lower than the naive forecast's every time.
 
 ## Where it falls short
 
 - **It can't see a jump coming.** On 19 August all three methods said about 1% for Bitcoin, and the day came in at 3.6%. HAR can only react the day after.
-- **In calm weeks, the 7-day average is about as good.** Most of HAR's lead over it comes from one burst, 19 to 22 August, which includes the Saturday above. Without those four days the two are level on Bitcoin (0.563 for HAR, 0.561 for the average) and close on Ethereum (0.725 and 0.736). HAR's lead over the naive forecast holds.
-- **It has seen one year and two coins.** The coins mostly swing together, so that is closer to one test than two.
+- **In calm weeks, the 7-day average is about as good.** In the first test, most of HAR's lead over it comes from one burst, 19 to 22 August, which includes the Saturday above. Without those four days the two are level on Bitcoin (0.563 for HAR, 0.561 for the average) and close on Ethereum (0.725 and 0.736). HAR's lead over the naive forecast holds.
+- **The coins move together.** When Bitcoin has a wild day, the others usually do too. So 10 coins count for less than 10 separate tests.
 
 ## How it works
 
-The data is Binance's [public one-minute prices](https://github.com/binance/binance-public-data) from November 2025 to October 2026: 525,600 minutes per coin, with none missing.
+The data is Binance's [public one-minute prices](https://github.com/binance/binance-public-data). The first test uses November 2025 to October 2026: 525,600 minutes per coin, with none missing. The app and the big test use every day since 2020.
 
 | File | What it does |
 |---|---|
@@ -68,8 +85,9 @@ The data is Binance's [public one-minute prices](https://github.com/binance/bina
 | [`baseline.py`](src/volcast/baseline.py) | The naive forecast, and the error measures (RMSE and MAE) |
 | [`har.py`](src/volcast/har.py) | HAR's three inputs, and a quick first test on the last 20% of days |
 | [`walk_forward.py`](src/volcast/walk_forward.py) | The walk-forward test: the 135 days above, one at a time |
-| [`any_hour.py`](src/volcast/any_hour.py) | The same test, with days that start at any hour |
-| [`swings.py`](src/volcast/swings.py) | Saves every day's swing in one small file, `swings.csv`, for the app to learn from |
+| [`swings.py`](src/volcast/swings.py) | Works out every day's swing for 10 coins since 2020, and saves them in one small file, `swings.csv` |
+| [`big_test.py`](src/volcast/big_test.py) | The walk-forward test on that file: 10 coins, about 21,000 days |
+| [`any_hour.py`](src/volcast/any_hour.py) | The test again, with days that start at any hour |
 | [`forecast.py`](src/volcast/forecast.py) | Forecasts the 24 hours after any moment: trains the model on the days before it, and gets the last 31 days of prices from Binance |
 | [`app.py`](src/volcast/app.py) | The app's server: gives the page its forecasts |
 | [`web/src/`](web/src) | The page. `App.jsx` is the whole screen, and each part has its own file |
@@ -95,14 +113,19 @@ Now open <http://localhost:8000>. The first forecast takes a few seconds, becaus
 
 **Change the page.** Keep `uv run volcast` running. In a second terminal, run `npm run dev` inside `web/` and open <http://localhost:5173>. It shows every change as soon as you save.
 
-**Repeat the tests.** The app doesn't need this. It learns from `swings.csv`, which is already in this repo. It needs Linux or WSL, with `wget`:
+**Repeat the tests.** The big test works right away and takes about a minute:
+
+```bash
+uv run python -m volcast.big_test
+```
+
+The first test needs the one-minute prices, so download them first. This part needs Linux or WSL, with `wget`:
 
 ```bash
 bash scripts/download.sh                 # 24 files, 50 MB
 uv run python -m volcast.data            # builds one clean table per coin
 uv run python -m volcast.walk_forward    # runs the 135-day test
-uv run python -m volcast.any_hour        # runs it for all 24 start hours
-uv run python -m volcast.swings          # saves the swings the app learns from
+uv run python -m volcast.any_hour        # tries all 24 start hours
 ```
 
 `walk_forward` prints the scores in the results table as fractions, so 0.609 shows up as 0.00609.
@@ -110,5 +133,5 @@ uv run python -m volcast.swings          # saves the swings the app learns from
 ## What's next
 
 1. **Tell the model about weekends.** Bitcoin's average swing is 1.5% on weekend days and 2.4% on weekdays, and HAR doesn't look at the calendar yet.
-2. **Test that on November 2026.** The weekend pattern was found using the full year, test days included, so it needs a month the project has never touched. That's why the app shows no forecast for November.
+2. **Test that on November 2026.** The weekend pattern was found using the full year, test days included, so it needs a month no test has touched. The app shows forecasts for November, but nobody has scored them yet.
 3. **Put it online**, with a CI/CD pipeline that tests and deploys every change.

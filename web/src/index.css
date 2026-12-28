@@ -10,11 +10,12 @@ input::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-/* Our own Tailwind names: font-sans, text-ink, text-quiet, animate-open */
+/* Our own Tailwind names: font-sans, text-ink, text-quiet, fill-forecast, animate-open */
 @theme {
   --font-sans: "Anek Latin Variable", system-ui, sans-serif;
   --color-ink: #111;
   --color-quiet: #666;
+  --color-forecast: #fcc78b; /* the only colour on the page */
   --animate-open: open 0.7s ease-out;
 
   /* the forecast opens from left to right */

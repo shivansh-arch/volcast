@@ -8,7 +8,6 @@
 
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
 
 import httpx
 import pandas as pd
@@ -16,7 +15,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
-from volcast.forecast import forecast
+from volcast.forecast import forecast, swings
 
 PAGE = Path("web/dist")
 
@@ -24,7 +23,9 @@ app = FastAPI(title="volcast")
 
 
 @app.get("/api/forecast/{coin}")
-def get_forecast(coin: Literal["BTC", "ETH"], at: datetime | None = None) -> dict:
+def get_forecast(coin: str, at: datetime | None = None) -> dict:
+    if coin not in swings:
+        raise HTTPException(404, f"No forecast for {coin}. We have {', '.join(swings)}.")
     now = pd.Timestamp.now("UTC")
     moment = min(pd.to_datetime(at or now, utc=True), now).floor("min")
     try:

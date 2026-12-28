@@ -29,4 +29,5 @@ if __name__ == "__main__":
         print("Naive RMSE:", rmse(test["rv"], test["daily"]))
         print("HAR   RMSE:", rmse(test["rv"], pred))
         print("Naive MAE:", mae(test["rv"], test["daily"]))
+        print("Week RMSE:", rmse(test["rv"], test["weekly"]))
         print("HAR   MAE:", mae(test["rv"], pred))

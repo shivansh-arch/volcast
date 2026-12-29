@@ -1,5 +1,7 @@
 # volcast
 
+**Open it: [volcast-dusky.vercel.app](https://volcast-dusky.vercel.app)**
+
 Pick a date and see what 10 crypto coins cost that day, how much a model expected them to move the next day, and what really happened. Pick today and you get a forecast for the next 24 hours: **how much the price could move**. The size of the move, not the direction.
 
 The forecast comes from a small machine learning model. In a test on 10 coins and every day since 2021, its error was 5 to 15% lower than simply assuming tomorrow will be like today.
@@ -10,7 +12,7 @@ The forecast comes from a small machine learning model. In a test on 10 coins an
 - **A past date:** that day's prices, what the model expected, and what really happened. The model only uses what was known by then. You can go back to 2021.
 - **Track record:** every morning, volcast writes down a forecast for each coin. A day later, it checks which ones were right. The page shows them all, the wrong ones too.
 
-Want to try it? See [Run it](#run-it).
+Want to run it yourself? See [Run it](#run-it).
 
 ## The problem
 
@@ -100,9 +102,9 @@ The data is Binance's [public one-minute prices](https://github.com/binance/bina
 | [`Dockerfile`](Dockerfile) | Packs the page, the server and all their packages into one image, which runs the same on any computer |
 | [`vercel.toml`](vercel.toml) | Tells Vercel, a web host, how to put volcast online |
 
-**How the parts talk.** The page asks Binance for prices by itself. A forecast needs a lot more: 44,640 one-minute prices per coin. So the page asks the Python server: at `/api/forecasts` for all 10 coins today, or at an address like `/api/forecast/BTC?at=2026-08-21T18:30Z` for one coin in the past. The server gets those prices, trains the model on the days that were over by then, and sends back the numbers. It remembers the prices, so the next time it only downloads the newest ones. The track record comes from the same server, at `/api/diary`.
+**How the parts talk.** The page asks Binance for prices by itself. A forecast needs a lot more: 44,640 one-minute prices per coin. So the page asks the Python server: at `/api/forecasts` for all 10 coins today, or at an address like `/api/forecast/BTC?at=2026-08-21T18:30Z` for one coin in the past. The server gets those prices, trains the model on the days that were over by then, and sends back the numbers. It remembers the prices, so the next time it only downloads the newest ones. The track record comes from the same server, at `/api/diary`. On the live site, that server falls asleep when nobody needs it, so the first answer after a quiet time takes about 8 seconds.
 
-**What happens every morning.** At about 5:50 am in India, `update_swings.py` adds yesterday, so the model learns from it. Then `diary.py` marks yesterday's forecasts and writes today's. It uses only prices from before the day began, and it never changes a forecast afterwards.
+**What happens every morning.** At about 5:50 am in India, `update_swings.py` adds yesterday, so the model learns from it. Then `diary.py` marks yesterday's forecasts and writes today's. It uses only prices from before the day began, and it never changes a forecast afterwards. The new files are saved in this repo, and every change here goes online by itself, so the live site has the new day a few minutes later.
 
 Built with Python, pandas, scikit-learn and FastAPI, and with React and Tailwind CSS for the page. The coin logos come from [cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons), which are free to use. The price data comes from [Binance Vision](https://data.binance.vision), under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): free to use, but not for business. `swings.csv`, `moves.csv` and `live_swings.csv` are calculated from it and carry the same licence. HAR (heterogeneous autoregressive) comes from [Corsi, 2009](https://doi.org/10.1093/jjfinec/nbp001). That paper averages over 5 and 22 working days. Crypto trades every day, so here it is 7 and 30.
 
@@ -153,5 +155,5 @@ uv run python -m volcast.any_hour        # tries all 24 start hours
 
 1. **Tell the model about weekends.** Bitcoin's average swing is 1.5% on weekend days and 2.4% on weekdays, and HAR doesn't look at the calendar yet.
 2. **Test that on November 2026.** The weekend pattern was found using the full year, test days included, so it needs a month no test has touched. The app shows forecasts for November, but nobody has scored them yet.
-3. **Put it online**, with Docker and a CI/CD pipeline that tests and deploys every change.
+3. **Let the tests guard the live site.** Every change on `master` goes online by itself, even if a test fails. It should wait for the tests first.
 4. **Add a login**, and a page for the coins you own: how much could they move by tomorrow, in rupees?

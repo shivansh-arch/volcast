@@ -4,10 +4,11 @@ Pick a date and see what 10 crypto coins cost that day, how much a model expecte
 
 The forecast comes from a small machine learning model. In a test on 10 coins and every day since 2021, its error was 5 to 15% lower than simply assuming tomorrow will be like today.
 
-![The volcast app. On the left, the date and a list of 10 coins with their prices. On the right, a black line shows Bitcoin's last 24 hours, and an orange shape shows where the price will probably stay in the next 24 hours.](docs/dashboard.png)
+![The volcast app. On the left, the date and a list of 10 coins, each with its price and its forecast. On the right, a black line shows Bitcoin's last 24 hours, and an orange shape shows where the price will probably stay in the next 24 hours.](docs/dashboard.png)
 
-- **Today:** live prices in ₹ or $, and the forecast. The orange shape is where the price will probably stay.
+- **Today:** live prices in ₹ or $, and a forecast for every coin. The orange shape is where the price will probably stay.
 - **A past date:** that day's prices, what the model expected, and what really happened. The model only uses what was known by then. You can go back to 2021.
+- **Track record:** every morning, volcast writes down a forecast for each coin. A day later, it checks which ones were right. The page shows them all, the wrong ones too.
 
 Want to try it? See [Run it](#run-it).
 
@@ -75,7 +76,7 @@ The days in both tests start at midnight UTC, but people open the app at any tim
 
 ## How it works
 
-The data is Binance's [public one-minute prices](https://github.com/binance/binance-public-data). The first test uses November 2025 to October 2026: 525,600 minutes per coin, with none missing. The app and the big test use every day since 2020.
+The data is Binance's [public one-minute prices](https://github.com/binance/binance-public-data). The first test uses November 2025 to October 2026: 525,600 minutes per coin, with none missing. The big test uses every day since 2020. The app's model also learns from the newest days, because yesterday is added every morning.
 
 | File | What it does |
 |---|---|
@@ -89,12 +90,18 @@ The data is Binance's [public one-minute prices](https://github.com/binance/bina
 | [`big_test.py`](src/volcast/big_test.py) | The walk-forward test on that file: 10 coins, about 21,000 days |
 | [`any_hour.py`](src/volcast/any_hour.py) | The test again, with days that start at any hour |
 | [`forecast.py`](src/volcast/forecast.py) | Forecasts the 24 hours after any moment: trains the model on the days before it, and gets the last 31 days of prices from Binance |
-| [`app.py`](src/volcast/app.py) | The app's server: gives the page its forecasts |
-| [`web/src/`](web/src) | The page. `App.jsx` is the whole screen, and each part has its own file |
+| [`update_swings.py`](src/volcast/update_swings.py) | Adds every finished day to `live_swings.csv`, the file the app's model learns from |
+| [`diary.py`](src/volcast/diary.py) | Writes one forecast per coin into `diary.csv` every day, and marks it a day later: hit or miss |
+| [`app.py`](src/volcast/app.py) | The app's server: gives the page its forecasts and the diary |
+| [`web/src/`](web/src) | The page. `App.jsx` is the frame around the two pages, `Forecast.jsx` and `TrackRecord.jsx`. Each smaller part has its own file |
+| [`tests.yml`](.github/workflows/tests.yml) | GitHub runs the tests on every push |
+| [`daily.yml`](.github/workflows/daily.yml) | GitHub runs `update_swings.py` and `diary.py` every morning, and saves the result in this repo |
 
-**How the parts talk.** The page asks Binance for prices by itself. A forecast needs a lot more: 44,640 one-minute prices. So the page asks the Python server, at `/api/forecast/BTC`. The server downloads those prices, trains the model on the days that were over by then, and sends back one number. It keeps the prices of finished days, so the next forecast is faster.
+**How the parts talk.** The page asks Binance for prices by itself. A forecast needs a lot more: 44,640 one-minute prices. So the page asks the Python server, at `/api/forecast/BTC`. The server downloads those prices, trains the model on the days that were over by then, and sends back one number. It keeps the prices of finished days, so the next forecast is faster. The track record comes from the same server, at `/api/diary`.
 
-Built with Python, pandas, scikit-learn and FastAPI, and with React and Tailwind CSS for the page. HAR (heterogeneous autoregressive) comes from [Corsi, 2009](https://doi.org/10.1093/jjfinec/nbp001). That paper averages over 5 and 22 working days. Crypto trades every day, so here it is 7 and 30.
+**What happens every morning.** At about 5:50 am in India, `update_swings.py` adds yesterday, so the model learns from it. Then `diary.py` marks yesterday's forecasts and writes today's. It uses only prices from before the day began, and it never changes a forecast afterwards.
+
+Built with Python, pandas, scikit-learn and FastAPI, and with React and Tailwind CSS for the page. The coin logos come from [cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons), which are free to use. HAR (heterogeneous autoregressive) comes from [Corsi, 2009](https://doi.org/10.1093/jjfinec/nbp001). That paper averages over 5 and 22 working days. Crypto trades every day, so here it is 7 and 30.
 
 ## Run it
 
@@ -109,7 +116,9 @@ cd ..
 uv run volcast       # starts the app
 ```
 
-Now open <http://localhost:8000>. The first forecast takes a few seconds, because the server has to download 31 days of prices.
+Now open <http://localhost:8000>. The first forecasts take a few seconds, because the server has to download 31 days of prices for each coin, about 25 MB in all.
+
+**Get the newest days.** This repo gets a new day every morning, for the track record and for the model. To have it in your copy too, run `git pull` and start the app again.
 
 **Change the page.** Keep `uv run volcast` running. In a second terminal, run `npm run dev` inside `web/` and open <http://localhost:5173>. It shows every change as soon as you save.
 
@@ -134,4 +143,5 @@ uv run python -m volcast.any_hour        # tries all 24 start hours
 
 1. **Tell the model about weekends.** Bitcoin's average swing is 1.5% on weekend days and 2.4% on weekdays, and HAR doesn't look at the calendar yet.
 2. **Test that on November 2026.** The weekend pattern was found using the full year, test days included, so it needs a month no test has touched. The app shows forecasts for November, but nobody has scored them yet.
-3. **Put it online**, with a CI/CD pipeline that tests and deploys every change.
+3. **Put it online**, with Docker and a CI/CD pipeline that tests and deploys every change.
+4. **Add a login**, and a page for the coins you own: how much could they move by tomorrow, in rupees?

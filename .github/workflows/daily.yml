@@ -1,0 +1,27 @@
+name: daily update
+
+on:
+  schedule:
+    - cron: "20 0 * * *"   # 00:20 UTC = 5:50 am in India, every day
+  workflow_dispatch:       # adds a button to run it by hand
+
+permissions:
+  contents: write          # it must save the new day to the repo
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run pytest                              # broken code? stop here
+      - run: uv run python -m volcast.update_swings     # add yesterday
+      - name: Save the new day
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/volcast/live_swings.csv
+          git diff --cached --quiet && echo "Nothing new" && exit 0
+          git commit -m "Add yesterday's swings"
+          git push

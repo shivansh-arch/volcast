@@ -93,15 +93,18 @@ The data is Binance's [public one-minute prices](https://github.com/binance/bina
 | [`update_swings.py`](src/volcast/update_swings.py) | Adds every finished day to `live_swings.csv`, the file the app's model learns from |
 | [`diary.py`](src/volcast/diary.py) | Writes one forecast per coin into `diary.csv` every day, and marks it a day later: hit or miss |
 | [`app.py`](src/volcast/app.py) | The app's server: gives the page its forecasts and the diary |
+| [`save_prices.py`](src/volcast/save_prices.py) | Downloads last month's prices ahead of time, so that a new server answers fast |
 | [`web/src/`](web/src) | The page. `App.jsx` is the frame around the two pages, `Forecast.jsx` and `TrackRecord.jsx`. Each smaller part has its own file |
 | [`tests.yml`](.github/workflows/tests.yml) | GitHub runs the tests on every push |
 | [`daily.yml`](.github/workflows/daily.yml) | GitHub runs `update_swings.py` and `diary.py` every morning, and saves the result in this repo |
+| [`Dockerfile`](Dockerfile) | Packs the page, the server and all their packages into one image, which runs the same on any computer |
+| [`vercel.toml`](vercel.toml) | Tells Vercel, a web host, how to put volcast online |
 
-**How the parts talk.** The page asks Binance for prices by itself. A forecast needs a lot more: 44,640 one-minute prices. So the page asks the Python server, at `/api/forecast/BTC`. The server downloads those prices, trains the model on the days that were over by then, and sends back one number. It keeps the prices of finished days, so the next forecast is faster. The track record comes from the same server, at `/api/diary`.
+**How the parts talk.** The page asks Binance for prices by itself. A forecast needs a lot more: 44,640 one-minute prices per coin. So the page asks the Python server: at `/api/forecasts` for all 10 coins today, or at an address like `/api/forecast/BTC?at=2026-08-21T18:30Z` for one coin in the past. The server gets those prices, trains the model on the days that were over by then, and sends back the numbers. It remembers the prices, so the next time it only downloads the newest ones. The track record comes from the same server, at `/api/diary`.
 
 **What happens every morning.** At about 5:50 am in India, `update_swings.py` adds yesterday, so the model learns from it. Then `diary.py` marks yesterday's forecasts and writes today's. It uses only prices from before the day began, and it never changes a forecast afterwards.
 
-Built with Python, pandas, scikit-learn and FastAPI, and with React and Tailwind CSS for the page. The coin logos come from [cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons), which are free to use. HAR (heterogeneous autoregressive) comes from [Corsi, 2009](https://doi.org/10.1093/jjfinec/nbp001). That paper averages over 5 and 22 working days. Crypto trades every day, so here it is 7 and 30.
+Built with Python, pandas, scikit-learn and FastAPI, and with React and Tailwind CSS for the page. The coin logos come from [cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons), which are free to use. The price data comes from [Binance Vision](https://data.binance.vision), under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): free to use, but not for business. `swings.csv`, `moves.csv` and `live_swings.csv` are calculated from it and carry the same licence. HAR (heterogeneous autoregressive) comes from [Corsi, 2009](https://doi.org/10.1093/jjfinec/nbp001). That paper averages over 5 and 22 working days. Crypto trades every day, so here it is 7 and 30.
 
 ## Run it
 
@@ -117,6 +120,13 @@ uv run volcast       # starts the app
 ```
 
 Now open <http://localhost:8000>. The first forecasts take a few seconds, because the server has to download 31 days of prices for each coin, about 25 MB in all.
+
+**Or use Docker.** Then you don't need uv or Node, only [Docker](https://docs.docker.com/get-started/get-docker/). In the `volcast` folder:
+
+```bash
+docker build -t volcast .         # packs everything into one image, called volcast
+docker run -p 8000:80 volcast     # starts it, at http://localhost:8000 again
+```
 
 **Get the newest days.** This repo gets a new day every morning, for the track record and for the model. To have it in your copy too, run `git pull` and start the app again.
 

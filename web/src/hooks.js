@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 // Loads something from the internet: right away, again when `key` changes, and then every
-// `seconds`. If it fails, it tries again after 5 seconds.
+// `seconds`, as long as somebody looks at the page. If it fails, it tries again after 5 seconds.
 //   data     the answer, or undefined while we wait for the first one
 //   old      true while `data` still belongs to the previous key
 //   failed   true if the last try failed
@@ -23,13 +23,20 @@ export function useData(load, key, seconds) {
         failed = true;
         if (listening) setResult((last) => ({ key, failed, data: last.key === key ? last.data : undefined }));
       }
-      if (listening && (failed || seconds)) timer = setTimeout(run, (failed ? 5 : seconds) * 1000);
+      if (listening && (failed || seconds)) timer = setTimeout(again, (failed ? 5 : seconds) * 1000);
+    }
+
+    // In a hidden tab, wait until the user comes back to it.
+    function again() {
+      if (document.hidden) document.addEventListener("visibilitychange", run, { once: true });
+      else run();
     }
 
     run();
     return () => {
       listening = false;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", run);
     };
   }, [key]);
 

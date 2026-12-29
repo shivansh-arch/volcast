@@ -65,10 +65,15 @@ export async function getRupees(date) {
   return answer.rates.INR;
 }
 
-// How far the model thinks the price could move in the 24 hours after `end`, in percent.
-export async function getForecast(code, end) {
+// How far the model thinks each coin could move in the next 24 hours, in percent:
+// { BTC: 2.81, ETH: 3.08, ... }
+export const getForecasts = () => getJson("/api/forecasts");
+
+// The same for the 24 hours after a moment in the past, but only for one coin. Our server has to
+// download a month of old prices for it. The number is null if the coin was still too new.
+export async function getPastForecast(code, end) {
   const answer = await getJson(`/api/forecast/${code}?at=${new Date(end).toISOString()}`);
-  return answer.forecast;
+  return { [code]: answer.forecast };
 }
 
 // The diary: every forecast the daily job wrote down, and how it ended.

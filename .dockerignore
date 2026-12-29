@@ -1,0 +1,13 @@
+# Docker doesn't need these. Most of them are big, or made for your own computer.
+.git
+.github
+.pytest_cache
+.venv
+data
+docs
+scripts
+src/volcast/saved_prices.pkl
+tests
+web/dist
+web/node_modules
+**/__pycache__

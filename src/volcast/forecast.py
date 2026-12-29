@@ -5,6 +5,7 @@ from the days before that date, and sees only the prices up to that date.
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 import httpx
@@ -30,7 +31,11 @@ URL = "https://data-api.binance.vision/api/v3/klines"  # public prices, no accou
 # because opening a new one for every request is slow.
 pool = ThreadPoolExecutor(32)
 binance = httpx.Client(timeout=10, limits=httpx.Limits(max_keepalive_connections=32))
-saved = {}  # prices we already downloaded
+
+# Last month's prices, which save_prices.py downloaded before the server started. Then a forecast
+# needs only the hours since then. Without this file everything works too, but the first is slow.
+SAVED_FILE = Path(__file__).parent / "saved_prices.pkl"
+saved = pd.read_pickle(SAVED_FILE) if SAVED_FILE.exists() else {}
 
 
 def train(coin: str, moment: pd.Timestamp) -> LinearRegression | None:
@@ -42,12 +47,19 @@ def train(coin: str, moment: pd.Timestamp) -> LinearRegression | None:
     return LinearRegression().fit(df[FEATURES], df["rv"])
 
 
-def download(symbol: str, start: pd.Timestamp) -> pd.DataFrame:
-    """The one-minute prices of 12 hours. A whole day is too much for one request."""
-    if (symbol, start) in saved:
-        return saved[symbol, start]
+def half_days(symbol: str, moment: pd.Timestamp) -> list[tuple]:
+    """The 31 days before that moment, cut into pieces of 12 hours: [(symbol, start, end), ...]"""
+    first = moment - 31 * DAY  # the model needs 30, plus the price just before them
+    starts = pd.date_range(first.floor("12h"), moment, freq=HALF_DAY, inclusive="left")
+    return [(symbol, start, min(start + HALF_DAY, moment)) for start in starts]
 
-    end = start + HALF_DAY
+
+@lru_cache(maxsize=2000)  # remember the last 2,000 pieces, about 40 MB, and forget older ones
+def download(symbol: str, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    """The one-minute prices of one piece. A whole day is too much for one request."""
+    if (symbol, start, end) in saved:
+        return saved[symbol, start, end]
+
     answer = binance.get(URL, params={
         "symbol": symbol,
         "interval": "1m",
@@ -58,19 +70,13 @@ def download(symbol: str, start: pd.Timestamp) -> pd.DataFrame:
     answer.raise_for_status()
     df = pd.DataFrame(answer.json(), columns=COLS)
     df["open_time"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
-    df = df.set_index("open_time")[["close"]].astype(float)
-
-    if end <= pd.Timestamp.now("UTC"):  # these 12 hours are over, so they can't change
-        saved[symbol, start] = df
-    return df
+    return df.set_index("open_time")[["close"]].astype(float)
 
 
 def prices_before(symbol: str, moment: pd.Timestamp) -> pd.DataFrame:
     """The one-minute prices of the 31 days before that moment."""
-    first = moment - 31 * DAY  # the model needs 30, plus the price just before them
-    starts = pd.date_range(first.floor("12h"), moment, freq=HALF_DAY, inclusive="left")
-    prices = pd.concat(pool.map(lambda start: download(symbol, start), starts))
-    return prices[(prices.index >= first) & (prices.index < moment)]
+    prices = pd.concat(pool.map(lambda piece: download(*piece), half_days(symbol, moment)))
+    return prices.loc[moment - 31 * DAY :]
 
 
 def forecast(coin: str, moment: pd.Timestamp) -> float | None:

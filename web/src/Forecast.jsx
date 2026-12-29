@@ -1,4 +1,4 @@
-import { getForecast, getLine, getLiveRates, getPastRates, getRupees } from "./api";
+import { getForecasts, getLine, getLiveRates, getPastForecast, getPastRates, getRupees } from "./api";
 import Chart from "./Chart";
 import CoinList from "./CoinList";
 import { COINS } from "./coins";
@@ -33,7 +33,12 @@ export default function Forecast({ picked, onPick, currency }) {
   const rates = useData(() => (live ? getLiveRates() : getPastRates(date)), date, live ? 5 : 60);
   const rupees = useData(() => getRupees(date), date);
   const line = useData(() => getLine(code, getEnd()), code + date, 60);
-  const forecast = useData(() => getForecast(code, getEnd()), code + date, live && 60);
+  // For today, one request brings every coin's forecast. For a past date we ask only for the chosen coin.
+  const forecasts = useData(
+    () => (live ? getForecasts() : getPastForecast(code, end)),
+    live ? "today" : code + date,
+    live && 60,
+  );
 
   const shownCurrency = rupees.data ? currency : "USD"; // no rupee rate? Then show dollars
   const perDollar = shownCurrency === "INR" ? rupees.data : 1;
@@ -44,6 +49,7 @@ export default function Forecast({ picked, onPick, currency }) {
   const old = rates.old || rupees.old; // true while the numbers still belong to the previous date
   const fade = old ? "opacity-30" : "";
   const points = old || line.old ? undefined : line.data;
+  const forecast = forecasts.old ? undefined : forecasts.data?.[code]; // undefined while we wait for it
 
   return (
     <div className="lg:grid lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[460px_1fr] lg:grid-rows-[auto_1fr]">
@@ -73,7 +79,15 @@ export default function Forecast({ picked, onPick, currency }) {
               </Column>
             </div>
             <div className="pr-3 pl-4 lg:pl-8">
-              <NextDay forecast={forecast} coin={coin} rate={rate} live={live} end={end} show={show} />
+              <NextDay
+                forecast={forecast}
+                failed={forecasts.failed}
+                coin={coin}
+                rate={rate}
+                live={live}
+                end={end}
+                show={show}
+              />
             </div>
           </div>
         ) : (
@@ -88,7 +102,7 @@ export default function Forecast({ picked, onPick, currency }) {
               end={end}
               live={live}
               price={rate.price}
-              forecast={forecast.old ? undefined : forecast.data}
+              forecast={forecast}
               show={show}
               label={`The price of ${coin.name} on that day and the next`}
             />
@@ -102,7 +116,7 @@ export default function Forecast({ picked, onPick, currency }) {
             rates={ready ? rates.data : {}}
             live={live}
             end={end}
-            forecast={forecast}
+            forecasts={live && !forecasts.old ? forecasts.data : undefined}
             chosen={coin}
             onChoose={choose}
             show={show}
@@ -110,7 +124,10 @@ export default function Forecast({ picked, onPick, currency }) {
         </div>
         <p className="px-2 pt-5 text-sm text-quiet lg:px-3">
           Since 2021, the price ended inside the forecast on about 3 days out of 4. Prices from Binance. Not
-          trading advice.
+          trading advice.{" "}
+          <a href="https://github.com/shivansh-arch/volcast#readme" className="underline">
+            How it works
+          </a>
         </p>
       </aside>
     </div>

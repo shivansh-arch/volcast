@@ -1,41 +1,44 @@
 import Column from "./Column";
-import { percent, signed } from "./format";
+import { DAY } from "./dates";
+import { percent, shortDate, signed } from "./format";
 
 // The day after the chosen one: what volcast expected, and what really happened.
 //   forecast   from useData. Its data is null if the coin was too new: the model needs 200 days.
-//   coin       the chosen coin
-//   price      the price when that day begins
-//   real       how far the price moved, in percent, or nothing if we don't know (yet)
+//   rate       the coin's numbers from api.js. rate.next is how far the price moved the next day.
 //   live       true if the user looks at today, so that day is still to come
-//   over       true once that day has ended
-export default function NextDay({ forecast, coin, price, real, live, over, show }) {
+//   end        the moment that day begins
+export default function NextDay({ forecast, coin, rate, live, end, show }) {
+  const title = live ? "24-hour forecast" : `Forecast for ${shortDate(end)}`;
+
   if (forecast.data === null && !forecast.old) {
     return (
-      <Column title="Next day" big={real === undefined ? "" : signed(real)}>
+      <Column title={shortDate(end)} big={rate.next === undefined ? "" : signed(rate.next)}>
         No forecast. {coin.name} was still too new.
       </Column>
     );
   }
   if (!forecast.data || forecast.old) {
     return (
-      <Column title="Next day forecast" big="±">
-        {forecast.failed ? "Can't get the forecast right now." : "Working it out"}
+      <Column title={title} big="±">
+        <span className="animate-late">
+          {forecast.failed ? "Can't get the forecast right now." : "Working it out"}
+        </span>
       </Column>
     );
   }
 
   let words = "";
   if (live) {
-    const reach = (price * forecast.data) / 100;
-    words = `Likely ${show(price - reach, 3)} to ${show(price + reach, 3)} by this time tomorrow.`;
-  } else if (real !== undefined && !over) {
-    words = `So far it is at ${signed(real)}.`;
-  } else if (real !== undefined) {
-    const inside = Math.abs(real) <= forecast.data;
-    words = `It ended at ${signed(real)}, ${inside ? "inside" : "outside"} the forecast.`;
+    const reach = (rate.price * forecast.data) / 100;
+    words = `Likely ${show(rate.price - reach, 3)} to ${show(rate.price + reach, 3)} by this time tomorrow.`;
+  } else if (rate.next !== undefined && Date.now() < end + DAY) {
+    words = `So far it is at ${signed(rate.next)}.`;
+  } else if (rate.next !== undefined) {
+    const inside = Math.abs(rate.next) <= forecast.data;
+    words = `It ended at ${signed(rate.next)}, ${inside ? "inside" : "outside"} the forecast.`;
   }
   return (
-    <Column title="Next day forecast" big={`±${percent(forecast.data)}`}>
+    <Column title={title} big={`±${percent(forecast.data)}`}>
       {words}
     </Column>
   );

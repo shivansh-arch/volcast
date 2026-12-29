@@ -1,7 +1,7 @@
 // Every request the page makes:
 //   Binance       prices, live or from the past. Free, no account needed.
 //   Frankfurter   how many rupees one dollar cost on a date. Free.
-//   /api          our own Python server, which runs the model.
+//   /api          our own Python server, which runs the model and keeps the diary.
 
 import { COINS } from "./coins";
 import { DAY, midnight } from "./dates";
@@ -32,7 +32,8 @@ export async function getLiveRates() {
   return rates;
 }
 
-// The same for a day in the past, from midnight to midnight.
+// The same for a day in the past, from midnight to midnight. Here `next` is how far the price
+// moved on the day after it.
 export async function getPastRates(date) {
   // Binance's days follow London time, so tell it how far ahead we are: "5:30" in India.
   const minutes = -new Date(midnight(date)).getTimezoneOffset();
@@ -41,9 +42,11 @@ export async function getPastRates(date) {
   const rates = {};
   await Promise.all(
     COINS.map(async ({ code }) => {
-      const day = `interval=1d&timeZone=${zone}&startTime=${midnight(date)}&limit=1`;
-      const [[, open, high, low, close]] = await getJson(`${BINANCE}/klines?symbol=${code}USDT&${day}`);
+      const days = `interval=1d&timeZone=${zone}&startTime=${midnight(date)}&limit=2`;
+      const [day, dayAfter] = await getJson(`${BINANCE}/klines?symbol=${code}USDT&${days}`);
+      const [, open, high, low, close] = day;
       rates[code] = rate(open, high, low, close);
+      if (dayAfter) rates[code].next = 100 * (dayAfter[4] / close - 1);
     }),
   );
   return rates;
@@ -66,4 +69,16 @@ export async function getRupees(date) {
 export async function getForecast(code, end) {
   const answer = await getJson(`/api/forecast/${code}?at=${new Date(end).toISOString()}`);
   return answer.forecast;
+}
+
+// The diary: every forecast the daily job wrote down, and how it ended.
+export async function getDiary() {
+  const rows = await getJson("/api/diary");
+  return rows.map((row) => ({
+    code: row.coin,
+    start: Date.parse(row.for_day), // when that day began: midnight UTC, so 5:30 am in India
+    forecast: Number(row.forecast),
+    real: row.result ? Number(row.real_move) : undefined, // unknown until the day is over
+    hit: row.result === "hit",
+  }));
 }

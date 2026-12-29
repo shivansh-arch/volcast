@@ -10,16 +10,26 @@ input::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-/* Our own Tailwind names: font-sans, text-ink, text-quiet, fill-forecast, animate-open */
+/* Our own Tailwind names, like text-ink, bg-soft and animate-open. */
 @theme {
   --font-sans: "Anek Latin Variable", system-ui, sans-serif;
-  --color-ink: #111;
-  --color-quiet: #666;
-  --color-forecast: #fcc78b; /* the only colour on the page */
+
+  --color-ink: #15120e; /* text, and what really happened */
+  --color-quiet: #6f6a63; /* text that matters less */
+  --color-line: #ebe6de; /* thin lines between parts */
+  --color-soft: #f6f3ee; /* the chosen coin */
+  --color-next: #fff7ec; /* behind everything about the next day */
+  --color-forecast: #fdc680; /* the forecast */
+
   --animate-open: open 0.7s ease-out;
+  --animate-late: late 0.3s 0.4s both;
 
   /* the forecast opens from left to right */
   @keyframes open {
     from { clip-path: inset(0 100% 0 0); }
+  }
+  /* "please wait" shows up only if the wait is long enough to notice */
+  @keyframes late {
+    from { opacity: 0; }
   }
 }

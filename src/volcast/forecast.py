@@ -26,7 +26,10 @@ SWINGS_FILE = Path(__file__).parent / "live_swings.csv"
 swings = pd.read_csv(SWINGS_FILE, index_col="day", parse_dates=True).tz_localize("UTC")
 
 URL = "https://data-api.binance.vision/api/v3/klines"  # public prices, no account needed
-binance = httpx.Client(timeout=10)  # keeps the connection open, so many requests go fast
+# Up to 32 downloads at the same time. All coins share these 32 connections and keep them open,
+# because opening a new one for every request is slow.
+pool = ThreadPoolExecutor(32)
+binance = httpx.Client(timeout=10, limits=httpx.Limits(max_keepalive_connections=32))
 saved = {}  # prices we already downloaded
 
 
@@ -66,8 +69,7 @@ def prices_before(symbol: str, moment: pd.Timestamp) -> pd.DataFrame:
     """The one-minute prices of the 31 days before that moment."""
     first = moment - 31 * DAY  # the model needs 30, plus the price just before them
     starts = pd.date_range(first.floor("12h"), moment, freq=HALF_DAY, inclusive="left")
-    with ThreadPoolExecutor(8) as pool:  # about 63 requests, so send 8 at the same time
-        prices = pd.concat(pool.map(lambda start: download(symbol, start), starts))
+    prices = pd.concat(pool.map(lambda start: download(symbol, start), starts))
     return prices[(prices.index >= first) & (prices.index < moment)]
 
 

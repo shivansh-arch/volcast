@@ -17,11 +17,12 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest                              # broken code? stop here
       - run: uv run python -m volcast.update_swings     # add yesterday
+      - run: uv run python -m volcast.diary            # write and mark forecasts
       - name: Save the new day
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/volcast/live_swings.csv
+          git add src/volcast/live_swings.csv src/volcast/diary.csv
           git diff --cached --quiet && echo "Nothing new" && exit 0
-          git commit -m "Add yesterday's swings"
+          git commit -m "Daily update"
           git push

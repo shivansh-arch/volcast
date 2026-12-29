@@ -42,3 +42,15 @@ export function useSaved(name, start) {
   useEffect(() => localStorage.setItem("volcast-" + name, JSON.stringify(value)), [name, value]);
   return [value, setValue];
 }
+
+// The end of the address, like "#track-record". It changes when you click such a link, and also
+// when you press the browser's Back button.
+export function useHash() {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const read = () => setHash(location.hash);
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
+  return hash;
+}

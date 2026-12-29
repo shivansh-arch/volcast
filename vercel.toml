@@ -1,0 +1,23 @@
+# Tells Vercel, the host, how to run volcast. Every push to master goes live.
+"$schema" = "https://openapi.vercel.sh/vercel.json"
+regions = ["bom1"]  # the server runs in Mumbai
+
+# The page: finished files. Vercel keeps copies near the visitors, so it opens at once.
+[services.page]
+root = "web/"
+framework = "vite"
+
+# The Python server, built from our Dockerfile. It sleeps when nobody needs it.
+[services.api]
+root = "."
+runtime = "container"
+entrypoint = "Dockerfile"
+
+# Who answers which address? The first match wins.
+[[rewrites]]
+source = "/(api/.*|docs|openapi.json)"
+destination = { service = "api" }
+
+[[rewrites]]
+source = "/(.*)"
+destination = { service = "page" }

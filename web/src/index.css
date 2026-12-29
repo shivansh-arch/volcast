@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@import "@fontsource-variable/anek-latin";
+
+/* The calendar opens wherever you click on the date, not only on its small icon. */
+input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* Our own Tailwind names: font-sans, text-ink, text-quiet, fill-forecast, animate-open */
+@theme {
+  --font-sans: "Anek Latin Variable", system-ui, sans-serif;
+  --color-ink: #111;
+  --color-quiet: #666;
+  --color-forecast: #fcc78b; /* the only colour on the page */
+  --animate-open: open 0.7s ease-out;
+
+  /* the forecast opens from left to right */
+  @keyframes open {
+    from { clip-path: inset(0 100% 0 0); }
+  }
+}

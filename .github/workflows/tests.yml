@@ -1,0 +1,17 @@
+name: tests
+
+on:
+  push:            # run on every push
+  pull_request:    # and on every pull request
+
+permissions:
+  contents: read   # it may read the code, not change it
+
+jobs:
+  test:
+    runs-on: ubuntu-latest             # a fresh Linux computer from GitHub
+    steps:
+      - uses: actions/checkout@v7.0.1      # 1. download our code
+      - uses: astral-sh/setup-uv@v10.4.2   # 2. install uv
+      - run: uv sync --locked              # 3. install the exact packages from uv.lock
+      - run: uv run pytest                 # 4. run the tests

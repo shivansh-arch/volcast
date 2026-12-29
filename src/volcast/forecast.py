@@ -22,7 +22,7 @@ HALF_DAY = pd.Timedelta(hours=12)
 TRAIN_DAYS = 200  # the least it learns from, like in the walk-forward test
 
 # One row per day and one column per coin, made by swings.py.
-SWINGS_FILE = Path(__file__).parent / "swings.csv"
+SWINGS_FILE = Path(__file__).parent / "live_swings.csv"
 swings = pd.read_csv(SWINGS_FILE, index_col="day", parse_dates=True).tz_localize("UTC")
 
 URL = "https://data-api.binance.vision/api/v3/klines"  # public prices, no account needed

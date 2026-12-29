@@ -10,5 +10,8 @@ wheels/
 .venv
 data/
 
+# Made by save_prices.py while the live site is being built
+src/volcast/saved_prices.pkl
+
 # JavaScript packages
 node_modules/

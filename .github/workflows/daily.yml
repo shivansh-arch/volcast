@@ -2,8 +2,12 @@ name: daily update
 
 on:
   schedule:
-    - cron: "20 0 * * *"   # 00:20 UTC = 5:50 am in India, every day
+    # Every hour, because GitHub can be hours late or skip a run. The first run after 5:30 am in
+    # India (midnight UTC) does the day's work, and the others find nothing new.
+    - cron: "20 * * * *"
   workflow_dispatch:       # adds a button to run it by hand
+
+concurrency: daily-update  # one run at a time. A second one waits
 
 permissions:
   contents: write          # it must save the new day to the repo
@@ -13,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref_name }}   # the newest commit, with everything an earlier run saved
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync --locked
       - run: uv run pytest                              # broken code? stop here

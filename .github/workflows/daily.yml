@@ -2,9 +2,9 @@ name: daily update
 
 on:
   schedule:
-    # 5:50 am in India, and again every hour until 10:50 am, because GitHub can be late or skip
-    # a run. The first run of the morning does the work, the others find nothing new.
-    - cron: "20 0-5 * * *"
+    # Every hour, because GitHub can be hours late or skip a run. The first run after 5:30 am in
+    # India (midnight UTC) does the day's work, and the others find nothing new.
+    - cron: "20 * * * *"
   workflow_dispatch:       # adds a button to run it by hand
 
 concurrency: daily-update  # one run at a time. A second one waits

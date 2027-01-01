@@ -21,3 +21,10 @@ destination = { service = "api" }
 [[rewrites]]
 source = "/(.*)"
 destination = { service = "page" }
+
+# The timer: each morning, India time, it calls our server, which starts GitHub's daily job.
+# Three tries, because Vercel doesn't retry by itself. Extra runs find nothing new.
+[schedules.daily]
+schedule = "35 5,7,9 * * *"
+timezone = "Asia/Kolkata"
+path = "/api/start-daily-job"

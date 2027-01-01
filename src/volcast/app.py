@@ -68,6 +68,25 @@ def get_diary() -> list[dict]:
         return list(csv.DictReader(file))
 
 
+DAILY_JOB = "https://api.github.com/repos/shivansh-arch/volcast/actions/workflows/daily.yml/dispatches"
+
+
+@app.post("/api/start-daily-job")
+def start_daily_job(request: Request) -> dict:
+    secret = os.getenv("CRON_SECRET")
+    sent = request.headers.get("authorization")
+    if not secret or sent != f"Bearer {secret}":
+        raise HTTPException(401, "Only the timer can do this.")
+    answer = httpx.post(
+        DAILY_JOB,
+        headers={"Authorization": f"Bearer {os.getenv('GITHUB_TOKEN')}"},
+        json={"ref": "master"},
+    )
+    if not answer.is_success:
+        raise HTTPException(502, f"GitHub said no: {answer.status_code}")
+    return {"started": True}
+
+
 if PAGE.exists():
     app.mount("/", StaticFiles(directory=PAGE, html=True))
 else:
